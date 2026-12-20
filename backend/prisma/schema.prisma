@@ -1,0 +1,171 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
+  moduleFormat    = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String    @id(map: "PK_a3ffb1c0c8416b9fc6f907b7433") @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  name          String    @db.VarChar
+  email         String    @unique(map: "UQ_97672ac88f789774dd47f7c8be3") @db.VarChar
+  password      String    @db.VarChar
+  birthDate     DateTime  @db.Date
+  role          Role
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now()) @db.Timestamp(6)
+  updatedAt     DateTime  @default(now()) @updatedAt @db.Timestamp(6)
+  deletedAt     DateTime? @db.Timestamp(6)
+  isSuperAdmin  Boolean   @unique(map: "UQ_users_single_superadmin", where: raw("(\"isSuperAdmin\" = true)")) @default(false)
+  tokenVersion  Int       @default(0)
+  contactEmails Json      @default("[]")
+  phones        Json      @default("[]")
+  wards         Student[] @relation("StudentGuardian")
+  student       Student?  @relation("StudentAccount")
+
+  @@map("users")
+}
+
+model Student {
+  id         String      @id(map: "PK_7d7f07271ad4ce999880713f05e") @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  name       String      @db.VarChar
+  birthDate  DateTime    @db.Date
+  emails     Json        @default("[]")
+  phones     Json        @default("[]")
+  groupId    String      @db.VarChar(80)
+  belt       String      @default("Branca") @db.VarChar
+  attendance Json        @default("[]")
+  active     Boolean     @default(true)
+  accountId  String?     @unique(map: "UQ_9aade3cfe3e20d001e056d11b84") @db.Uuid
+  guardianId String?     @db.Uuid
+
+  guardian   User?       @relation("StudentGuardian", fields: [guardianId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "FK_22b7328b0b586a40dbe658895d3")
+  account    User?       @relation("StudentAccount", fields: [accountId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "FK_9aade3cfe3e20d001e056d11b84")
+  group      SchoolGroup @relation(fields: [groupId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "FK_cc296de36cadf8de53b9cd60aa7")
+  revenues   Revenue[]
+  attendanceRecords AttendanceRecord[]
+
+  @@map("students")
+}
+
+model SchoolGroup {
+  id       String    @id(map: "PK_eb698a65f6acfb76e11306a57e2") @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar(80)
+  name     String    @db.VarChar
+  ageRange String    @default("") @db.VarChar
+  level    String    @default("") @db.VarChar
+  sessions Json      @default("[]")
+  schedule String    @db.VarChar
+  active   Boolean   @default(true)
+  students Student[]
+  attendances Attendance[]
+
+  @@map("school_groups")
+}
+
+// RF020: uma chamada por turma e data; cada registro conta na chamada e na frequência do atleta.
+model Attendance {
+  id        String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  groupId   String             @db.VarChar(80)
+  date      DateTime           @db.Date
+  createdAt DateTime           @default(now()) @db.Timestamp(6)
+
+  group     SchoolGroup        @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  records   AttendanceRecord[]
+
+  @@unique([groupId, date])
+  @@map("attendances")
+}
+
+model AttendanceRecord {
+  attendanceId String     @db.Uuid
+  studentId    String     @db.Uuid
+  present      Boolean
+
+  attendance   Attendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+  student      Student    @relation(fields: [studentId], references: [id], onDelete: Restrict)
+
+  @@id([attendanceId, studentId])
+  @@index([studentId])
+  @@map("attendance_records")
+}
+
+// RF012 / HU018: title só em OUTROS; donor e beneficiary só em PATROCINIO_DOACAO; studentId em AJUDA_DE_CUSTO e PATROCINIO_DOACAO.
+model Revenue {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  category      RevenueCategory
+  title         String?         @db.VarChar(80)
+  donor         String?         @db.VarChar(80)
+  beneficiary   String?         @db.VarChar(80)
+  amount        Decimal         @db.Decimal(10, 2)
+  date          DateTime        @db.Date
+  paymentMethod PaymentMethod
+  description   String          @default("") @db.VarChar(500)
+  studentId     String?         @db.Uuid
+  createdAt     DateTime        @default(now()) @db.Timestamp(6)
+
+  student       Student?        @relation(fields: [studentId], references: [id], onDelete: Restrict)
+
+  @@map("revenues")
+}
+
+// RF013: title só em OUTROS.
+model Expense {
+  id          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  category    ExpenseCategory
+  title       String?         @db.VarChar(80)
+  amount      Decimal         @db.Decimal(10, 2)
+  date        DateTime        @db.Date
+  status      ExpenseStatus
+  description String          @default("") @db.VarChar(500)
+  createdAt   DateTime        @default(now()) @db.Timestamp(6)
+
+  @@map("expenses")
+}
+
+enum RevenueCategory {
+  AJUDA_DE_CUSTO
+  PATROCINIO_DOACAO
+  TAXA_INSCRICAO_CAMPEONATO
+  OUTROS
+
+  @@map("revenue_category_enum")
+}
+
+enum PaymentMethod {
+  PIX
+  DINHEIRO
+  TRANSFERENCIA
+  CARTAO
+  OUTRO
+
+  @@map("payment_method_enum")
+}
+
+enum ExpenseCategory {
+  ALUGUEL
+  INSCRICAO_CAMPEONATO
+  TRANSPORTE
+  MATERIAIS
+  OUTROS
+
+  @@map("expense_category_enum")
+}
+
+enum ExpenseStatus {
+  PAGA
+  PENDENTE
+
+  @@map("expense_status_enum")
+}
+
+enum Role {
+  ADMINISTRADOR
+  RESPONSAVEL
+  ATLETA_MAIOR
+
+  @@map("users_role_enum")
+}
