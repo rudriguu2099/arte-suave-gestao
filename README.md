@@ -89,11 +89,12 @@ docker compose exec db psql -U postgres -d arte_suave_gestao
 
 | Nome                      | Papel |
 | ------------------------- | ----- |
-| Julio Morais              |       |
-| Rodrigo Rodrigues         |       |
-| Victor Queiroz            |       |
-| Marcos Emanuel Alves Dias |       |
-| Davi Sousa Facundo        |       |
+| Julio Morais              |  QA     |
+| Rodrigo Rodrigues         |    Desenvolvedor FullStack e Tech Lead   |
+| Victor Queiroz            |   Desenvolvedor FullStack    |
+| Marcos Emanuel Alves Dias |  Product Owner     |
+| Davi Sousa Facundo        |   Desenvolvedor FullStack    |
+| Anna Beatryz Arruda Ferreira        |   UI/UX    |
 
 ---
 
